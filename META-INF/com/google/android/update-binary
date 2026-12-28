@@ -290,21 +290,32 @@ abort() {
 }
 do_devicecheck() {
   [ "$(file_getprop anykernel.sh do.devicecheck)" == 1 ] || return 1;
-  local device devicename match product testname vendordevice vendorproduct;
+  local device devicename devicetarget match product testname vendordevice vendorproduct;
   ui_print "Checking device...";
   device=$(getprop ro.product.device 2>/dev/null);
+  devicetarget=$(file_getprop anykernel.sh DEVICE_TARGET 2>/dev/null);
   product=$(getprop ro.build.product 2>/dev/null);
   vendordevice=$(getprop ro.product.vendor.device 2>/dev/null);
   vendorproduct=$(getprop ro.vendor.product.device 2>/dev/null);
-  for testname in $(grep '^device.name.*=' anykernel.sh | cut -d= -f2-); do
-    for devicename in $device $product $vendordevice $vendorproduct; do
-      if [ "$devicename" == "$testname" ]; then
-        ui_print "$testname" " ";
-        match=1;
-        break;
-      fi;
-    done;
+  for devicename in "$device" "$product" "$vendordevice" "$vendorproduct"; do
+    if [[ "$devicename" == *"$devicetarget"* ]]; then
+      ui_print "Device: $devicetarget";
+      match=1;
+      break;
+    fi;
   done;
+  if [ -z "$match" ]; then
+    for testname in $(grep '^device.name.*=' anykernel.sh | cut -d= -f2-); do
+      [ -z "$testname" ] && continue;
+      for devicename in "$device" "$product" "$vendordevice" "$vendorproduct"; do
+        if [[ "$devicename" == *"$testname"* ]]; then
+          ui_print "Device: $testname";
+          match=1;
+          break 2;
+        fi;
+      done;
+    done;
+  fi;
   if [ ! "$match" ]; then
     abort " " "Unsupported device. Aborting...";
   fi;
